@@ -11,6 +11,43 @@ use Throwable;
 use TypeError;
 
 class DataObjectTest extends TestCase {
+	public function testGetArrayPreservesNullValuesWhenNullTypeRequested():void {
+		$sut = (new DataObject())->with("items", [null, null]);
+		self::assertSame([null, null], $sut->getArray("items", "null"));
+	}
+
+	public function testGetArrayConvertsNestedDataObject():void {
+		$nested = (new DataObject())->with("name", "Ada");
+		$sut = (new DataObject())->with("nested", $nested);
+		self::assertSame(["name" => "Ada"], $sut->getArray("nested"));
+	}
+
+	public function testGetArrayRejectsUnknownType():void {
+		$sut = (new DataObject())->with("items", [1]);
+		self::expectException(TypeError::class);
+		self::expectExceptionMessage("Invalid type: MissingDataObjectType does not exist.");
+		$sut->getArray("items", "MissingDataObjectType");
+	}
+
+	public function testGetArrayRejectsWrongObjectClass():void {
+		$sut = (new DataObject())->with("items", [new stdClass()]);
+		self::expectException(TypeError::class);
+		self::expectExceptionMessage("Array index 0 must be of type DateTimeInterface, stdClass given");
+		$sut->getArray("items", DateTimeInterface::class);
+	}
+
+	public function testGetArrayRejectsScalarForObjectType():void {
+		$sut = (new DataObject())->with("items", [42]);
+		self::expectException(TypeError::class);
+		self::expectExceptionMessage("Array index 0 must be of type DateTimeInterface, integer given");
+		$sut->getArray("items", DateTimeInterface::class);
+	}
+
+	public function testGetArrayCastsEachValueToArray():void {
+		$sut = (new DataObject())->with("items", ["first", 2]);
+		self::assertSame([["first"], [2]], $sut->getArray("items", "array"));
+	}
+
 	public function testGetEmpty() {
 		$sut = new DataObject();
 		self::assertNull($sut->get("nothing"));
